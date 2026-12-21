@@ -1,7 +1,7 @@
 """Single source of truth for the genome assembly pipeline version."""
 
-__version__ = "0.3.1rc1"
-__version_info__ = (0, 3, 1, "rc1")
+__version__ = "0.3.1rc2"
+__version_info__ = (0, 3, 1, "rc2")
 
 
 def parse_version(s):
