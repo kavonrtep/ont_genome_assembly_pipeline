@@ -691,7 +691,9 @@ rule reference_assignment:
         fasta=os.path.join(ASSEMBLY_DIR, f"{PREFIX}.{{hap}}.fa"),
         reference=(REFERENCE if REFERENCE else [])
     output:
-        scaffold=os.path.join(REFASSIGN_DIR, "{hap}", "ragtag.scaffold.fasta")
+        scaffold=os.path.join(REFASSIGN_DIR, "{hap}", "ragtag.scaffold.fasta"),
+        # Declared so telomere_karyoplot (which reorients via --agp) can depend on it.
+        agp=os.path.join(REFASSIGN_DIR, "{hap}", "ragtag.scaffold.agp")
     params:
         outdir=os.path.join(REFASSIGN_DIR, "{hap}")
     conda:

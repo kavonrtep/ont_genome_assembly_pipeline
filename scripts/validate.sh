@@ -86,5 +86,31 @@ outputs: { output_dir: "$tmp/out_full" }
 EOF
 dry "all annotation steps enabled" -s Snakefile_generic --configfile "$tmp/full.yaml"
 
+step "Generic workflow: per-haplotype DAG past the discover_haplotypes checkpoint"
+# A plain dry-run stops at the checkpoint, so the per-haplotype fan-out is only
+# built after hifiasm has run -- a missing rule/output there surfaces hours into
+# a real run (issue #1). Requesting the per-haplotype targets explicitly makes
+# Snakemake resolve those rules now. Keep this list in sync with all_targets().
+sed -e 's/mode: "primary"/mode: "phased"/' -e "s#out_full#out_perhap#" \
+  "$tmp/full.yaml" > "$tmp/perhap.yaml"
+echo 'switch_analysis: { enabled: true }' >> "$tmp/perhap.yaml"
+out="$tmp/out_perhap"; an="$out/analysis"
+perhap_targets=()
+for h in primary hap1 hap2; do
+  perhap_targets+=(
+    "$out/mapping/reads_to_$h.sorted.bam"
+    "$an/tidecluster/$h/tc_done.txt"
+    "$an/telomere/$h/${h}_telomere_karyoplot.png"
+    "$an/reference_assignment/$h/ragtag.scaffold.fasta"
+    "$an/dotplots/${h}_vs_reference.png"
+  )
+done
+for h in hap1 hap2; do
+  perhap_targets+=("$an/switch/$h/reads_to_$h.e2e.bam" "$an/switch/$h/${h}_switch_clip_info.tsv")
+done
+# targets go first: --configfile takes multiple values and would swallow them
+dry "phased, every per-haplotype step enabled" "${perhap_targets[@]}" \
+  -s Snakefile_generic --configfile "$tmp/perhap.yaml"
+
 echo
 if [ "$fail" -eq 0 ]; then echo "VALIDATE: OK"; else echo "VALIDATE: FAILED"; exit 1; fi
