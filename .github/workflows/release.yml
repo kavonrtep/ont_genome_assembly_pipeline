@@ -71,7 +71,7 @@ jobs:
 
   build-sif:
     needs: syntax
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # apptainer .deb needs libfuse3-3 (gone in 25.04+)
     timeout-minutes: 120
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -121,7 +121,7 @@ jobs:
 
   test-in-container:
     needs: build-sif
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # apptainer .deb needs libfuse3-3 (gone in 25.04+)
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -161,7 +161,7 @@ jobs:
 
   push-ghcr:
     needs: [build-sif, test-in-container]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # apptainer .deb needs libfuse3-3 (gone in 25.04+)
     timeout-minutes: 20
     steps:
       - uses: eWaterCycle/setup-apptainer@v2
@@ -187,7 +187,12 @@ jobs:
           TAG="${{ needs.build-sif.outputs.tag }}"
           SIF=$(ls images/genome_assembly_pipeline_*.sif | head -n1)
           apptainer push "$SIF" "oras://${GHCR_IMAGE}:${TAG}"
-          apptainer push "$SIF" "oras://${GHCR_IMAGE}:latest"
+          # pre-releases (aN/bN/rcN) must not move :latest
+          if [[ "$TAG" =~ (a|b|rc)[0-9]+$ ]]; then
+            echo "pre-release $TAG: not updating :latest"
+          else
+            apptainer push "$SIF" "oras://${GHCR_IMAGE}:latest"
+          fi
 
   create-release:
     needs: [build-sif, push-ghcr]
@@ -232,7 +237,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ needs.build-sif.outputs.tag }}"
+          # aN/bN/rcN tags are pre-releases: not marked "Latest"
+          prerelease=()
+          [[ "$TAG" =~ (a|b|rc)[0-9]+$ ]] && prerelease=(--prerelease)
           gh release create "$TAG" \
             --title "$TAG" \
             --notes-file release-notes.md \
-            --verify-tag
+            --verify-tag "${prerelease[@]}"
